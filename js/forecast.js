@@ -67,10 +67,26 @@ export function renderForecast(data) {
     ticks.append(label);
   }
   tracks.append(axis);
+
+  const overlay = make('div', 'forecast-now-overlay');
+  const marker = make('span', 'forecast-now');
+  overlay.append(marker);
+  tracks.append(overlay);
+
+  function updateNow() {
+    const now = Date.now() / 1000;
+    overlay.hidden = now < plan.start || now >= plan.end;
+    if (overlay.hidden) return;
+    marker.style.left = `${position(now)}%`;
+    marker.textContent = `Now ${time(now)}`;
+  }
+  updateNow();
+  return updateNow;
 }
 
 export function setupForecast() {
   let pending = false;
+  let updateNow;
   async function refresh() {
     if (pending) return;
     pending = true;
@@ -78,8 +94,9 @@ export function setupForecast() {
       const response = await fetch('/forecast.php', {signal: AbortSignal.timeout(15000)});
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Forecast unavailable.');
-      renderForecast(data);
+      updateNow = renderForecast(data);
     } catch (error) {
+      updateNow = undefined;
       // Never retain an unlabelled previous night's plan after a failed rollover.
       document.getElementById('forecastTracks').hidden = true;
       document.getElementById('forecastMoon').textContent = '';
@@ -90,5 +107,10 @@ export function setupForecast() {
   }
   refresh();
   setInterval(refresh, 5 * 60 * 1000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  setInterval(() => updateNow?.(), 15 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    updateNow?.();
+    refresh();
+  });
 }

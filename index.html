@@ -14,7 +14,7 @@
     tailwind.config = { darkMode: 'class', theme: { extend: { fontFamily: { sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui'] } } } };
   </script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="css/app.css?v=20260913-hud3">
+  <link rel="stylesheet" href="css/app.css?v=forecast-now">
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <script src="js/mqttClient.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/highcharts@12.4.0/highcharts.js"></script>
@@ -193,7 +193,7 @@
     import { describeThreshold } from './js/sensorThreshold.mjs?v=20260906-amber1';
     import { classifySensor, observingStatus, sensorNumber } from './js/sensorStatus.mjs';
     import { setupCamera } from './js/camera.js';
-    import { setupForecast } from './js/forecast.js';
+    import { setupForecast } from './js/forecast.js?v=forecast-now';
 
     const fallbackConfig = {
       brokerUrl: '', port: 0, username: '', password: '', sensors: [], switches: [],

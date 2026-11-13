@@ -574,8 +574,10 @@ input[type="checkbox"] { accent-color: var(--blue); }
 .forecast-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; font-size: .65rem; margin-bottom: .65rem; }
 .forecast-summary strong { color: var(--blue); font-weight: 600; }
 .forecast-summary > span { color: var(--muted); }
-.forecast-tracks { display: grid; gap: .3rem; }
-.forecast-row { display: grid; grid-template-columns: 85px minmax(0, 1fr); gap: .5rem; align-items: center; }
+.forecast-tracks { --forecast-label-width: 85px; --forecast-column-gap: .5rem; position: relative; display: grid; gap: .3rem; }
+.forecast-row { display: grid; grid-template-columns: var(--forecast-label-width) minmax(0, 1fr); gap: var(--forecast-column-gap); align-items: center; }
+.forecast-now-overlay { position: absolute; inset: 0 0 calc(14px + .3rem) calc(var(--forecast-label-width) + var(--forecast-column-gap)); pointer-events: none; z-index: 4; }
+.forecast-now { position: absolute; top: 0; bottom: 0; width: 2px; transform: translateX(-50%); background: #fff; box-shadow: 0 0 0 1px #131b2a; font-size: 0; }
 .forecast-track-label { font-size: .62rem; font-weight: 600; color: var(--muted); }
 .forecast-bar { position: relative; height: 16px; background: var(--border); border-radius: 3px; }
 .forecast-segment { position: absolute; top: 0; height: 100%; border: 0; padding: 0; cursor: pointer; }
@@ -593,7 +595,7 @@ input[type="checkbox"] { accent-color: var(--blue); }
 .forecast-key.good { color: var(--green); } .forecast-key.fair, .forecast-stale { color: var(--amber); } .forecast-key.poor { color: var(--red); }
 @media (max-width: 759px) {
   .dashboard-forecast .ops-card-header { flex-wrap: wrap; gap: .3rem; }
-  .forecast-row { grid-template-columns: 65px minmax(0, 1fr); gap: .25rem; }
+  .forecast-tracks { --forecast-label-width: 65px; --forecast-column-gap: .25rem; }
   .forecast-time-tick:nth-child(even) { display: none; }
   .forecast-time-tick:nth-child(3), .forecast-time-tick:last-child { display: none; }
   .forecast-time-tick { font-size: .48rem; }
