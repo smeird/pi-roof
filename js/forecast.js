@@ -70,6 +70,10 @@ export function renderForecast(data) {
 
   const overlay = make('div', 'forecast-now-overlay');
   const marker = make('span', 'forecast-now');
+  marker.setAttribute('role', 'img');
+  const label = make('span', 'forecast-now-label', 'Now');
+  label.setAttribute('aria-hidden', 'true');
+  marker.append(label);
   overlay.append(marker);
   tracks.append(overlay);
 
@@ -78,7 +82,7 @@ export function renderForecast(data) {
     overlay.hidden = now < plan.start || now >= plan.end;
     if (overlay.hidden) return;
     marker.style.left = `${position(now)}%`;
-    marker.textContent = `Now ${time(now)}`;
+    marker.setAttribute('aria-label', `Current time ${time(now)} UK time`);
   }
   updateNow();
   return updateNow;
