@@ -64,3 +64,13 @@ try {
   assert(read('humidity').ErrorNumber && read('dewpoint').ErrorNumber);
   assert.equal(read('rainrate').Value,0);
 } finally {Date.now=originalNow}
+for (const fault of ['TIMEOUT_OPEN','TIMEOUT_CLOSE','LIMITS_UNKNOWN','CLOSE_RECOVERY_EXHAUSTED','BOTH_LIMITS']) {
+  publish('event',{event:'FAULT_LATCHED',fault,uptime_ms:1000+snapshot().events.at(-1).uptime});
+  assert.equal(snapshot().events.at(-1).code,fault);
+}
+publish('event',{event:'FAULT_LATCHED',fault:'unexpected',uptime_ms:9001});
+assert.equal(snapshot().events.at(-1).code,undefined);
+for (const event of ['FAULT_CLEAR_REJECTED','FAULT_CLEARED_MANUALLY']) {
+  publish('event',{event,uptime_ms:9002});
+  assert.equal(snapshot().events.at(-1).name,event);
+}
