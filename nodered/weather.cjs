@@ -150,7 +150,56 @@ function heartbeat(){
   context.set('last',t);
   return {payload:msg.nonce,retain:false,qos:0};
 }
+function safetyInput(){
+  if(msg.retain) return null;
+  let p;
+  try { p=JSON.parse(msg.payload) } catch { p=null }
+  const now=Date.now();
+  if(msg.topic==='Observatory/roof-esp/safety'){
+    const flags=['dry','open','closed','known','enabled','power','armed','fault','trip','busy','recovery'];
+    if(p?.v!==1 || !flags.every(k=>p[k]===0||p[k]===1) ||
+       ![p.at,p.rain,p.reply].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=p.at) ||
+       now-p.at*1000<0 || now-p.at*1000>=15000) {
+      flow.set('roofSafety',null);
+      return null;
+    }
+    if(p.at<=flow.get('roofSafety')?.at) return null;
+    flow.set('roofSafety',Object.fromEntries(['at','rain','reply',...flags].map(k=>[k,p[k]])));
+    return null;
+  }
+  if(msg.topic!=='Observatory/roof-esp/event'||!Number.isInteger(p?.uptime_ms)) return null;
+  // A state transition supersedes the last periodic report immediately.
+  if(p.event!=='STATE_SNAPSHOT') flow.set('roofSafety',null);
+  if(typeof p.event!=='string'||
+     !/^(AAG_UNSAFE_OR_STALE|TELINOX_LOST|CLOSE_REQUESTED|CLOSE_RETRY|CLOSE_COMPLETE|CLOSED_POWER_OFF|FAULT_LATCHED|STOPPED|POWER_OFF|DISABLED|BOOT_REARMED|BOOT_REARM_BLOCKED|BOOT_REARM_NO_POWER|PROTECTION_RESET|OPEN_BLOCKED_PROTECTION|LIMIT_CONFLICT_STOPPED)$/.test(p.event)) return null;
+  const events=flow.get('roofEvents')||[];
+  const last=events.at(-1);
+  if(last?.name===p.event && last.uptime===p.uptime_ms) return null;
+  if(p.event==='CLOSE_REQUESTED') flow.set('roofCloseStart',p.uptime_ms);
+  const start=flow.get('roofCloseStart');
+  const elapsed=(p.uptime_ms-start)>>>0;
+  const duration=p.event==='CLOSE_COMPLETE' && Number.isInteger(start) && elapsed<=90000 ? elapsed : null;
+  if(['CLOSE_COMPLETE','STOPPED','POWER_OFF','DISABLED','FAULT_LATCHED'].includes(p.event)) flow.set('roofCloseStart',null);
+  events.push({at:now,name:p.event,uptime:p.uptime_ms,duration});
+  flow.set('roofEvents',events.slice(-64));
+  return null;
+}
+function safetyRead(){
+  const solo=flow.get('solo_v2');
+  msg.headers={'Cache-Control':'no-store','Content-Type':'application/json'};
+  msg.payload={version:1,esp:flow.get('roofSafety')??null,solo:solo?.t??0,
+    dry:solo?.values?.rainRate===0,events:flow.get('roofEvents')||[]};
+  return msg;
+}
 function update({get,put,fn,mqtt,broker}){
+  mqtt('roof_safety_in','ESP safety',140,1940,'Observatory/roof-esp/safety','roof_safety_store');
+  mqtt('roof_event_in','Roof events',140,2000,'Observatory/roof-esp/event','roof_safety_store');
+  get('roof_event_in').qos='1';
+  fn('roof_safety_store','Recent ESP reports',410,1940,body(safetyInput));
+  const url='/api/roof/safety';
+  put({id:'roof_safety_get',type:'http in',name:'Roof safety',url,method:'get',upload:false,x:140,y:2070,wires:[['roof_safety_read']]});
+  fn('roof_safety_read','Read protection evidence',420,2070,body(safetyRead),'roof_safety_out');
+  put({id:'roof_safety_out',type:'http response',name:'JSON',x:660,y:2070,wires:[]});
   // The separate SQM flow registered these URLs first. It returned the
   // SQM timestamp for every sensor, even if the requested sensor was stale.
   for(const key of ['timesincelastupdate','sensordescription','skyquality']){
@@ -190,4 +239,4 @@ function update({get,put,fn,mqtt,broker}){
   put({id:'roof_reply_v2',type:'mqtt out',broker,name:'Nonretained reply',topic:base+'response',
     qos:'0',retain:'false',x:1340,y:1860,wires:[]});
 }
-module.exports={loop,solo,sqm,response,challenge,ready,heartbeat,body};
+module.exports={loop,solo,sqm,response,challenge,ready,heartbeat,body,safetyInput,safetyRead};

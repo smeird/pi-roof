@@ -1,5 +1,7 @@
 # Agent Guidelines
 
+- Keep the stock ESPHome web page for rain and watchdog diagnostics. The safety topic is read-only, nonretained evidence. Never accept a cached status as command authority. Node-RED checks live in tests/weather.test.cjs.
+
 - Every accepted roof opening requires fresh direct Solo rain safety and a Telinox challenge response. Preserve stop/disable/power-off cancellation, confirmed-open reboot checks and one-shot protective closure. See esphome/README.md. Run node --test tests/weather.test.cjs for the Node-RED transform and heartbeat. Keep the separate WeeWX live feed independent of archives.
 
 - Dashboard recovery status uses `js/roofRecovery.mjs` and the controller's `close_pending`, `close_result`, and `close_retry_count` topics. A pending or unconfirmed close must not display confirmed closure; limit lights retain actual signals. Recovery presentation never publishes commands or changes interlocks. Tests: `node --test tests/roofRecovery.test.mjs tests/roofMotion.test.mjs`.

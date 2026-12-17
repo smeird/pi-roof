@@ -27,3 +27,25 @@ const good={...c,statusCode:200,payload:{service:'ready',controlAvailability:'av
 assert(!run(heartbeat,{...good,payload:{...good.payload,faultLatch:'fault'}}));
 assert.equal(run(heartbeat,good).payload,nonce);
 assert(!run(heartbeat,good));
+
+const {safetyInput,safetyRead}=require('../nodered/weather.cjs');
+const packet={at:Math.floor(now/1000),rain:Math.floor(now/1000)-2,reply:Math.floor(now/1000)-4,
+  v:1,dry:1,open:0,closed:1,known:1,enabled:1,power:0,armed:0,fault:0,trip:0,busy:0,recovery:0};
+const publish=(suffix,data,retain=false)=>run(safetyInput,{topic:'Observatory/roof-esp/'+suffix,payload:JSON.stringify(data),retain});
+const snapshot=()=>run(safetyRead,{}).payload;
+publish('safety',packet,true);
+assert.equal(snapshot().esp,null);
+publish('safety',packet);
+assert.equal(snapshot().esp.reply,packet.reply);
+publish('safety',{...packet,at:packet.at-60});
+assert.equal(snapshot().esp,null);
+publish('safety',{...packet,armed:undefined});
+assert.equal(snapshot().esp,null);
+publish('safety',packet);
+publish('event',{event:'TELINOX_LOST',uptime_ms:100});
+assert.equal(snapshot().esp,null);
+publish('event',{event:'CLOSE_REQUESTED',uptime_ms:101});
+publish('event',{event:'CLOSE_COMPLETE',uptime_ms:30101});
+assert.equal(snapshot().events.at(-1).duration,30000);
+for(let i=0;i<80;i++) publish('event',{event:'STOPPED',uptime_ms:i});
+assert.equal(snapshot().events.length,64);
