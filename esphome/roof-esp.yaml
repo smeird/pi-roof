@@ -71,18 +71,39 @@ ethernet:
   interrupt_pin: GPIO12
 text_sensor:
   - platform: template
+    name: AAG Solo rain
+    update_interval: 5s
+    lambda: |-
+      const int64_t age = int64_t(::time(nullptr)) - id(solo_stamp);
+      if (!id(solo_stamp) || age < 0 || age >= 30) return {"⚪ No fresh reading"};
+      return {std::string(id(solo_dry) ? "🟢 Dry · " : "🔴 Unsafe · ") + std::to_string(int(age)) + "s ago"};
+  - platform: template
+    name: Telinox watchdog
+    update_interval: 5s
+    lambda: |-
+      const auto age = uint32_t(millis() - id(heartbeat_ms)) / 1000;
+      if (!id(heartbeat_ok) || age >= 30) return {"🔴 No current reply"};
+      return {std::string("🟢 Reply · ") + std::to_string(age) + "s ago"};
+  - platform: template
     name: Roof protection
     update_interval: 2s
     lambda: |-
       if (id(safety_trip)) return {"TRIPPED"};
       if (id(boot_pending)) return {"Checking open limit"};
       if (id(boot_wait)) return {"Armed - waiting for inputs"};
+      if (id(fault_latched)) return {"Fault"};
+      if (!id(motion_enabled) || !id(di8).has_state() || id(di8).state) return {"Motion blocked"};
+      if (id(requested_motion)) return {"Moving or confirming"};
+      if (!id(di1).has_state() || !id(di2).has_state() || id(di1).state == id(di2).state)
+        return {"Limits unconfirmed"};
       if (!id(protected_open) && id(di1).state && !id(di2).state)
         return {"Open - disarmed"};
       if (!id(solo_stamp)) return {"AAG unavailable"};
       if (!id(solo_dry)) return {"Rain unsafe"};
       if (!id(heartbeat_ok)) return {"Telinox unavailable"};
-      return {id(protected_open) ? "Armed" : "Ready"};
+      if (id(di1).state && id(protected_open) && id(relay3).state) return {"Armed"};
+      if (id(di2).state && !id(protected_open)) return {"Standby - closed"};
+      return {"Check roof"};
   - platform: ethernet_info
     ip_address:
       name: ${device_name} - IP Address
@@ -926,6 +947,26 @@ script:
           id: control_event
           event: clear
 interval:
+  - interval: 5s
+    then:
+      - lambda: |-
+          // Report only what the ESP has observed. Never retain a healthy state.
+          const int64_t utc = ::time(nullptr);
+          const auto hb = uint32_t(millis() - id(heartbeat_ms));
+          char data[420];
+          snprintf(data, sizeof(data),
+            "{\"v\":1,\"at\":%lld,\"rain\":%lld,\"reply\":%lld,\"dry\":%d,"
+            "\"open\":%d,\"closed\":%d,\"known\":%d,\"enabled\":%d,\"power\":%d,"
+            "\"armed\":%d,\"fault\":%d,\"trip\":%d,\"busy\":%d,\"recovery\":%d}",
+            (long long)utc, (long long)id(solo_stamp),
+            (long long)(id(heartbeat_ok) && hb < 30000 ? utc - (hb + 999) / 1000 : 0),
+            id(solo_dry), id(di1).state, id(di2).state, id(di1).has_state() && id(di2).has_state(),
+            id(motion_enabled) && id(di8).has_state() && !id(di8).state,
+            id(relay3).state, id(protected_open), id(fault_latched), id(safety_trip),
+            !id(control_ready) || id(boot_wait) || id(boot_pending) || id(requested_motion) ||
+              id(close_episode_active) || id(relay1).state || id(relay2).state,
+            id(rearm_allowed));
+          id(roof_mqtt).publish(std::string("${base_topic}/safety"), std::string(data), 0, false);
   - interval: 10s
     then:
       - lambda: |-
