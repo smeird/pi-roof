@@ -55,3 +55,7 @@ Telemetry subscriptions include:
 - `Observatory/roof-esp/fault_code`
 - `Observatory/roof-esp/state/open_motor`
 - `Observatory/roof-esp/state/close_motor`
+- `Observatory/roof-esp/close_pending`
+- `Observatory/roof-esp/close_result`
+
+With recovery-capable firmware, a pending close remains in progress while the motor is stopped for limit confirmation/recovery. The HTTP request waits through transient `BOTH_LIMITS` faults; permanent faults return a failure promptly. A closed-limit blip does not complete a pending close. Firmware without these extra topics retains the legacy limit-derived completion behaviour. Update this flow alongside the firmware; the flow never starts a recovery retry itself.
