@@ -182,7 +182,7 @@ function safetyInput(){
   // A state transition supersedes the last periodic report immediately.
   if(p.event!=='STATE_SNAPSHOT') flow.set('roofSafety',null);
   if(typeof p.event!=='string'||
-     !/^(AAG_UNSAFE_OR_STALE|TELINOX_LOST|CLOSE_REQUESTED|CLOSE_RETRY|CLOSE_COMPLETE|CLOSED_POWER_OFF|FAULT_LATCHED|STOPPED|POWER_OFF|DISABLED|BOOT_REARMED|BOOT_REARM_BLOCKED|BOOT_REARM_NO_POWER|PROTECTION_RESET|OPEN_BLOCKED_PROTECTION|LIMIT_CONFLICT_STOPPED)$/.test(p.event)) return null;
+     !/^(AAG_UNSAFE_OR_STALE|TELINOX_LOST|CLOSE_REQUESTED|CLOSE_RETRY|CLOSE_COMPLETE|CLOSED_POWER_OFF|FAULT_LATCHED|FAULT_CLEARED_MANUALLY|FAULT_CLEAR_REJECTED|STOPPED|POWER_OFF|DISABLED|BOOT_REARMED|BOOT_REARM_BLOCKED|BOOT_REARM_NO_POWER|PROTECTION_RESET|OPEN_BLOCKED_PROTECTION|LIMIT_CONFLICT_STOPPED)$/.test(p.event)) return null;
   const events=flow.get('roofEvents')||[];
   const last=events.at(-1);
   if(last?.name===p.event && last.uptime===p.uptime_ms) return null;
@@ -191,7 +191,10 @@ function safetyInput(){
   const elapsed=(p.uptime_ms-start)>>>0;
   const duration=p.event==='CLOSE_COMPLETE' && Number.isInteger(start) && elapsed<=90000 ? elapsed : null;
   if(['CLOSE_COMPLETE','STOPPED','POWER_OFF','DISABLED','FAULT_LATCHED'].includes(p.event)) flow.set('roofCloseStart',null);
-  events.push({at:now,name:p.event,uptime:p.uptime_ms,duration});
+  const entry={at:now,name:p.event,uptime:p.uptime_ms,duration};
+  if(['TIMEOUT_OPEN','TIMEOUT_CLOSE','LIMITS_UNKNOWN','CLOSE_RECOVERY_EXHAUSTED','BOTH_LIMITS'].includes(p.fault))
+    entry.code=p.fault;
+  events.push(entry);
   flow.set('roofEvents',events.slice(-64));
   return null;
 }
