@@ -49,3 +49,18 @@ publish('event',{event:'CLOSE_COMPLETE',uptime_ms:30101});
 assert.equal(snapshot().events.at(-1).duration,30000);
 for(let i=0;i<80;i++) publish('event',{event:'STOPPED',uptime_ms:i});
 assert.equal(snapshot().events.length,64);
+
+const originalNow=Date.now;
+try {
+  Date.now=()=>packet.at*1000+129;
+  publish('safety',{...packet,at:packet.at+1});
+  assert.equal(snapshot().esp.at,packet.at);
+  assert.equal(snapshot().esp.rain,packet.rain-1);
+  assert.equal(snapshot().esp.reply,packet.reply-1);
+  publish('safety',{...packet,at:packet.at+2});
+  assert.equal(snapshot().esp,null);
+  store.delete('solo_v2');
+  run(solo,{statusCode:200,payload:{LastReadings:{dataGMTTime:ts,rain:4608,rainSafe:'Safe',hum:-1,dewp:100,temp:13}}});
+  assert(read('humidity').ErrorNumber && read('dewpoint').ErrorNumber);
+  assert.equal(read('rainrate').Value,0);
+} finally {Date.now=originalNow}

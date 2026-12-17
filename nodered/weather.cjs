@@ -90,6 +90,10 @@ function solo() {
   }
   if(t===old?.t && dry) return null;
   const values={rainRate:dry?0:1,skyTemperature:r.clouds,humidity:r.hum,dewPoint:r.dewp,skyBrightness:r.light};
+  // Solo can return -1% humidity and a 100 C dew point when its humidity channel is unavailable.
+  if(!Number.isFinite(r.hum) || r.hum<0 || r.hum>100) delete values.humidity;
+  if(!Number.isFinite(r.dewp) || r.dewp===100 || (Number.isFinite(r.temp) && r.dewp>r.temp+1))
+    delete values.dewPoint;
   flow.set('solo_v2',{t,values});
   return null;
 }
@@ -159,9 +163,16 @@ function safetyInput(){
     const flags=['dry','open','closed','known','enabled','power','armed','fault','trip','busy','recovery'];
     if(p?.v!==1 || !flags.every(k=>p[k]===0||p[k]===1) ||
        ![p.at,p.rain,p.reply].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=p.at) ||
-       now-p.at*1000<0 || now-p.at*1000>=15000) {
+       p.at*1000-now>1000 || now-p.at*1000>=15000) {
       flow.set('roofSafety',null);
       return null;
+    }
+    // ESP reports whole UTC seconds. Allow one tick of clock lead, but
+    // move all evidence earlier together, never renew a sample on receipt.
+    if(p.at*1000>now) {
+      p.at--;
+      p.rain=Math.max(0,p.rain-1);
+      p.reply=Math.max(0,p.reply-1);
     }
     if(p.at<=flow.get('roofSafety')?.at) return null;
     flow.set('roofSafety',Object.fromEntries(['at','rain','reply',...flags].map(k=>[k,p[k]])));
